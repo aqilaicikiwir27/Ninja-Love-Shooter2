@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Ninja Love Shooter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: hotpink;
+  font-family: Arial;
+}
+canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* UI ATAS */
+#ui {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  color: white;
+  font-size: 14px;
+  z-index: 10;
+}
+/* MENU */
+#menu {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: white;
+  z-index: 20;
+}
+#menu button {
+  margin: 8px;
+  padding: 12px 20px;
+  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+}
+
+/* CONTROL */
+#controls {
+  position: fixed;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+#joystick {
+  width: 120px;
+  height: 120px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 50%;
+  position: relative;
+  touch-action: none;
+}
+
+#stick {
+  width: 50px;
+  height: 50px;
+  background: rgba(255,255,255,0.6);
+  border-radius: 50%;
+  position: absolute;
+  top: 35px;
+  left: 35px;
+}
+
+#fireBtn {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  font-size: 70px;
+  border: none;
+  background: red;
+  color: white;
+}
+</style>
+</head>
+<body>
+
+<!-- UI -->
+<div id="ui">
+❤️ <b>HP:</b> <span id="hp">3</span><br>
+⭐ <b>Score:</b> <span id="score">0</span><br>
+🎮 <b>Level:</b> <span id="level">1</span><br>
+🔫 <b>Weapon:</b> <span id="weapon">1</span>
+<p><i>🎀 game first qiwil
+<p><i>💕 eja yg suru buat gem</i></p>
+</div>
+
+<!-- MENU -->
+<div id="menu">
+  <h1>🥷 Ninja Love Shooter</h1>
+  <p>🏆 High Score: <span id="highScore">0</span></p>
+  <button onclick="startGame()">Gassin</button>
+  <button onclick="resetHighScore()">Reset High Score</button>
+</div>
+
+<canvas id="game"></canvas>
+<!-- CONTROL -->
+<div id="controls">
+  <div id="joystick">
+    <div id="stick"></div>
+  </div>
+  <button id="fireBtn">🔥</button>
+
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+/* ===== ASSET ===== */
+const bgImg = new Image();
+bgImg.src = "https://img1.pixhost.to/images/11432/680939240_deomedia.jpg";
+
+const ninjaSprite = new Image();
+ninjaSprite.src = "https://img1.pixhost.to/images/11432/680939531_deomedia.png";
+
+const enemyImg = new Image();
+enemyImg.src = "https://img1.pixhost.to/images/11432/680939160_deomedia.png";
+
+/* ===== STORAGE ===== */
+let highScore = localStorage.getItem("ninjaHighScore") || 0;
+document.getElementById("highScore").textContent = highScore;
+
+/* ===== GAME STATE ===== */
+let score, level, hp, weaponLevel, gameOver;
+let bullets, enemies, enemySpeed, bgY;
+
+/* ===== PLAYER ===== */
+const player = {
+  x: canvas.width / 2 - 25,
+  y: canvas.height - 160,
+  w: 50,
+  h: 50
+};
+/* ===== CONTROL ===== */
+const joystick = document.getElementById("joystick");
+const stick = document.getElementById("stick");
+const fireBtn = document.getElementById("fireBtn");
+
+let joyX = 0;
+/* ===== MENU ===== */
+function startGame() {
+  document.getElementById("menu").style.display = "none";
+
+  score = 0;
+  level = 1;
+  hp = 3;
+  weaponLevel = 1;
+  gameOver = false;
+  enemySpeed = 2;
+  bgY = 0;
+
+  bullets = [];
+  enemies = [];
+
+  updateUI();
+  loop();
+}
+
+function resetGame() {
+  score = 0;
+  level = 1;
+  hp = 3;
+  weaponLevel = 1;
+  enemySpeed = 2;
+  bgY = 0;
+  bullets = [];
+  enemies = [];
+  gameOver = false;
+
+  updateUI();
+}
+
+function updateUI() {
+  scoreEl.textContent = score;
+  levelEl.textContent = level;
+  hpEl.textContent = hp;
+}
+
+function resetHighScore() {
+  localStorage.removeItem("ninjaHighScore");
+  highScore = 0;
+  document.getElementById("highScore").textContent = 0;
+}
+
+/* ===== UI ELEMENT ===== */
+const scoreEl = document.getElementById("score");
+const levelEl = document.getElementById("level");
+const hpEl = document.getElementById("hp");
+const weaponEl = document.getElementById("weapon");
+/* ===== CONTROL LOGIC ===== */
+joystick.addEventListener("touchmove", e => {
+  e.preventDefault();
+  const rect = joystick.getBoundingClientRect();
+  const touch = e.touches[0];
+
+  let x = touch.clientX - rect.left - rect.width / 2;
+  x = Math.max(-40, Math.min(40, x));
+  joyX = x / 40;
+
+  stick.style.left = 35 + x + "px";
+});
+
+joystick.addEventListener("touchend", () => {
+  joyX = 0;
+  stick.style.left = "35px";
+});
+
+fireBtn.addEventListener("touchstart", e => {
+  e.preventDefault();
+  shoot(player.x + player.w / 2);
+});
+
+/* ===== GAME LOGIC ===== */
+
+function shoot(x) {
+  player.shooting = true;
+  if (weaponLevel === 1) {
+    bullets.push({ x, y: player.y });
+  } else if (weaponLevel === 2) {
+    bullets.push({ x: x - 6, y: player.y });
+    bullets.push({ x: x + 6, y: player.y });
+  } else {
+    bullets.push({ x, y: player.y });
+    bullets.push({ x: x - 10, y: player.y });
+    bullets.push({ x: x + 10, y: player.y });
+  }
+}
+
+function updateBullets() {
+  bullets.forEach(b => b.y -= 10);
+  bullets = bullets.filter(b => b.y > 0);
+}
+
+function spawnEnemy() {
+  enemies.push({
+    x: Math.random() * (canvas.width - 50),
+    y: -50
+  });
+}
+
+function updateEnemies() {
+  enemies.forEach((e, ei) => {
+    e.y += enemySpeed;
+
+    bullets.forEach((b, bi) => {
+      if (b.x < e.x + 30 && b.x + 4 > e.x && b.y < e.y + 30) {
+        enemies.splice(ei, 1);
+        bullets.splice(bi, 1);
+        score++;
+        levelUp();
+      }
+    });
+
+    if (e.y + 40 > player.y) {
+      enemies.splice(ei, 1);
+      hp--;
+      hpEl.textContent = hp;
+      if (hp <= 0) endGame();
+    }
+  });
+}
+
+function levelUp() {
+  scoreEl.textContent = score;
+  if (score >= level * 2) {
+    level++;
+    enemySpeed += 0.5;
+    updateUI();
+  }
+}
+
+function endGame() {
+  gameOver = true;
+
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem("ninjaHighScore", highScore);
+  }
+
+  document.getElementById("highScore").textContent = highScore;
+  document.getElementById("menu").style.display = "flex";
+}
+
+/* ===== CONTROL ===== */
+
+// Tap untuk tembak
+canvas.addEventListener("touchstart", e => {
+  const now = Date.now();
+  if (now - lastTap < 300) return;
+  lastTap = now;
+
+  shoot(player.x + player.w / 2);
+});
+
+/* ===== LOOP ===== */
+function loop() {
+  if (gameOver) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // background
+  bgY += 1;
+  if (bgY > canvas.height) bgY = 0;
+  ctx.drawImage(bgImg, 0, bgY - canvas.height, canvas.width, canvas.height);
+  ctx.drawImage(bgImg, 0, bgY, canvas.width, canvas.height);
+
+// player movement
+player.x += joyX * 6;
+player.x = Math.max(0, Math.min(player.x, canvas.width - player.w));
+
+// draw player
+ctx.drawImage(ninjaSprite, player.x, player.y, player.w, player.h);
+  // bullets
+  ctx.fillStyle = "blue";
+  bullets.forEach(b => {
+    b.y -= 10;
+    ctx.fillRect(b.x, b.y, 4, 10);
+  });
+  bullets = bullets.filter(b => b.y > 0);
+
+  // enemies
+  enemies.forEach((e, ei) => {
+    e.y += enemySpeed;
+    ctx.drawImage(enemyImg, e.x, e.y, 50, 50);
+
+    bullets.forEach((b, bi) => {
+      if (b.x < e.x + 30 && b.x > e.x && b.y < e.y + 30) {
+        enemies.splice(ei, 1);
+        bullets.splice(bi, 1);
+        score++;
+        scoreEl.textContent = score;
+      }
+    });
+
+    if (e.y + 30 > player.y) {
+      enemies.splice(ei, 1);
+      hp--;
+      hpEl.textContent = hp;
+      if (hp <= 0) endGame();
+    }
+  });
+
+  requestAnimationFrame(loop);
+}
+
+
+setInterval(spawnEnemy, 1100);
+</script>
+
+</body>
+</html>
